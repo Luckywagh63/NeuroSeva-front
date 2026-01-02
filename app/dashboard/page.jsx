@@ -1,130 +1,188 @@
 "use client";
-import { useState, useEffect } from 'react';
-import NeuroDriftDashboard from '@/components/NeuroDriftDashboard';
-import EmotionAnalysisWidget from '@/components/EmotionAnalysisWidget';
-import NeuroAgeCard from '@/components/NeuroAgeCard';
-import NeuroCoachChat from '@/components/NeuroCoachChat';
-import NeuroRiskRadar from '@/components/NeuroRiskRadar';
-import CareNetworkDashboard from '@/components/CareNetworkDashboard';
-import HealthPassport from '@/components/HealthPassport';
-import { getAuth, onAuthStateChanged } from 'firebase/auth';
+
+import { useEffect, useState } from "react";
+import { auth } from "@/lib/firebase";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import {
+  Brain,
+  Activity,
+  Timer,
+  BarChart3,
+  LogOut,
+} from "lucide-react";
 
 export default function DashboardPage() {
-  const [userId, setUserId] = useState(null);
-  const [baseAge, setBaseAge] = useState(30);
+  const [user, setUser] = useState(null);
+  const [tests, setTests] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  /* ================= AUTH ================= */
+
   useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      if (!u) {
+        window.location.href = "/login";
+      } else {
+        setUser(u);
+        fetchTests(u.uid);
+      }
+    });
+
+    return () => unsub();
+  }, []);
+
+  /* ================= FETCH DATA ================= */
+
+  async function fetchTests(uid) {
+    setLoading(true);
+
     try {
-      const auth = getAuth();
-      const unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (user) {
-          setUserId(user.uid);
-        } else {
-          setUserId('demo-user-123');
-        }
-        setLoading(false);
+      const res = await fetch("/api/get-tests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid }),
       });
-      return () => unsubscribe();
-    } catch (error) {
-      setUserId('demo-user-123');
+
+      const data = await res.json();
+
+      if (data.success) {
+        setTests(data.tests || []);
+      } else {
+        setTests([]);
+      }
+    } catch (err) {
+      console.error("FETCH ERROR:", err);
+      setTests([]);
+    } finally {
       setLoading(false);
     }
-  }, []);
+  }
+
+  /* ================= CALCULATIONS ================= */
+
+  const memoryTests = tests.filter(t => t.game === "memory-match");
+  const stroopTests = tests.filter(t => t.game === "stroop-test");
+
+  const latestMemory = memoryTests[0];
+  const latestStroop = stroopTests[0];
+
+  const avgReaction =
+    stroopTests.length > 0
+      ? (
+          stroopTests.reduce(
+            (a, b) => a + (b.avgReactionTime || 0),
+            0
+          ) / stroopTests.length
+        ).toFixed(2)
+      : "—";
+
+  /* ================= UI ================= */
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-teal-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-4 border-teal-600 mb-4"></div>
-          <p className="text-gray-600">Loading dashboard...</p>
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        Loading dashboard…
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-teal-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">Cognitive Dashboard</h1>
-          <p className="text-gray-600">Comprehensive view of your cognitive health</p>
-        </div>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-teal-50 p-6">
+      <div className="max-w-6xl mx-auto">
 
-        <div className="grid lg:grid-cols-3 gap-6 mb-6">
-          {/* NeuroAge Card */}
-          <div className="lg:col-span-1">
-            <NeuroAgeCard userId={userId} baseAge={baseAge} region="global" />
+        {/* HEADER */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold">Dashboard</h1>
+            <p className="text-gray-600">
+              Welcome, {user?.displayName || user?.email}
+            </p>
           </div>
 
-          {/* Emotion Analysis */}
-          <div className="lg:col-span-2">
-            <EmotionAnalysisWidget />
-          </div>
-        </div>
-
-        {/* NeuroCoach Chat */}
-        <div className="mb-6">
-          <NeuroCoachChat userId={userId} />
-        </div>
-
-        {/* NeuroRisk Radar */}
-        <div className="mb-6">
-          <NeuroRiskRadar userId={userId} />
-        </div>
-
-        {/* NeuroDrift Dashboard */}
-        <div className="mb-6">
-          <NeuroDriftDashboard userId={userId} />
-        </div>
-
-        {/* CareNetwork Dashboard */}
-        <div className="mb-6">
-          <CareNetworkDashboard patientId={userId} userRole="patient" />
-        </div>
-
-        {/* Health Passport */}
-        <div className="mb-6">
-          <HealthPassport userId={userId} />
-        </div>
-
-        {/* Quick Actions */}
-        <div className="grid md:grid-cols-4 gap-4">
-          <a
-            href="/games/memory-match"
-            className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-all text-center"
+          <button
+            onClick={() => signOut(auth)}
+            className="flex items-center gap-2 bg-red-100 text-red-600 px-4 py-2 rounded-xl"
           >
-            <div className="text-4xl mb-3">🧠</div>
-            <h3 className="font-bold text-gray-900 mb-2">Memory Match</h3>
-            <p className="text-sm text-gray-600">Test your short-term recall</p>
-          </a>
-          <a
-            href="/game"
-            className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-all text-center"
-          >
-            <div className="text-4xl mb-3">⚡</div>
-            <h3 className="font-bold text-gray-900 mb-2">Stroop Test</h3>
-            <p className="text-sm text-gray-600">Cognitive speed test</p>
-          </a>
-          <a
-            href="/speech"
-            className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-all text-center"
-          >
-            <div className="text-4xl mb-3">🎤</div>
-            <h3 className="font-bold text-gray-900 mb-2">Speech Analysis</h3>
-            <p className="text-sm text-gray-600">Voice pattern assessment</p>
-          </a>
-          <a
-            href="/face"
-            className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-all text-center"
-          >
-            <div className="text-4xl mb-3">📷</div>
-            <h3 className="font-bold text-gray-900 mb-2">Facial Analysis</h3>
-            <p className="text-sm text-gray-600">Face recognition test</p>
-          </a>
+            <LogOut className="w-4 h-4" />
+            Logout
+          </button>
         </div>
+
+        {/* STATS */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          <StatCard icon={<Brain />} title="Total Tests" value={tests.length} />
+          <StatCard
+            icon={<Activity />}
+            title="Memory Score"
+            value={latestMemory?.score ?? "—"}
+          />
+          <StatCard
+            icon={<BarChart3 />}
+            title="Stroop Accuracy"
+            value={latestStroop ? `${latestStroop.accuracy}%` : "—"}
+          />
+          <StatCard
+            icon={<Timer />}
+            title="Avg Reaction (s)"
+            value={avgReaction}
+          />
+        </div>
+
+        {/* HISTORY */}
+        <div className="bg-white rounded-2xl shadow p-6">
+          <h2 className="text-xl font-bold mb-4">Test History</h2>
+
+          {tests.length === 0 ? (
+            <p className="text-gray-500">
+              No game data found yet. Play a game to see results here.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {tests.map((t) => (
+                <div
+                  key={t._id}
+                  className="border rounded-xl p-4 flex justify-between"
+                >
+                  <div>
+                    <p className="font-semibold capitalize">
+                      {t.game.replace("-", " ")}
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      {new Date(t.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="text-right text-sm">
+                    {t.game === "memory-match" && (
+                      <p>Score: <b>{t.score}</b></p>
+                    )}
+                    {t.game === "stroop-test" && (
+                      <p>Accuracy: <b>{t.accuracy}%</b></p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
       </div>
     </div>
   );
 }
 
+/* ================= COMPONENT ================= */
+
+function StatCard({ icon, title, value }) {
+  return (
+    <div className="bg-white rounded-xl p-5 shadow flex items-center gap-4">
+      <div className="p-3 bg-teal-100 rounded-xl text-teal-600">
+        {icon}
+      </div>
+      <div>
+        <p className="text-sm text-gray-500">{title}</p>
+        <p className="text-xl font-bold">{value}</p>
+      </div>
+    </div>
+  );
+}

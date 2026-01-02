@@ -6,7 +6,7 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleStartScreening = () => {
-    window.location.href = '/dashboard';
+    window.location.href = '/game';
   };
 
   const handleWatchDemo = () => {
@@ -56,13 +56,7 @@ export default function HomePage() {
                   <span>Start Free Screening</span>
                   <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </button>
-                <button 
-                  onClick={handleWatchDemo}
-                  className="px-8 py-4 bg-white text-gray-900 border-2 border-gray-200 rounded-xl hover:border-teal-300 hover:bg-teal-50 transition-all font-semibold text-lg flex items-center justify-center space-x-2"
-                >
-                  <PlayCircle className="w-5 h-5 text-teal-600" />
-                  <span>See Demo</span>
-                </button>
+               
               </div>
 
               <div className="grid grid-cols-3 gap-6 pt-8">
